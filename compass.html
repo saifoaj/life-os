@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"><title>Compass</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;700&display=swap" rel="stylesheet">
+<style>:root{color-scheme:light dark}:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+body{margin:0 auto;max-width:640px;padding:38px 20px;background:light-dark(#f7f7f5,#0b0b0c);color:light-dark(#111,#f2f2f2);font:17px/1.4 Geist,-apple-system,BlinkMacSystemFont,sans-serif;-webkit-font-smoothing:antialiased}
+h1{margin:0 0 10px;font-size:34px;letter-spacing:-.03em;line-height:1.05}p{margin:0;color:light-dark(#6e6e73,#9a9aa0)}</style></head>
+<body><h1>Compass</h1><p>A quiet page for the notes you want to read every morning.</p>
+<script>
+const theme = () => { const t = parent.document.documentElement.dataset.theme; t ? document.documentElement.dataset.theme = t : delete document.documentElement.dataset.theme; };
+theme(); new MutationObserver(theme).observe(parent.document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); parent.LifeOS.home(); } });
+</script></body></html>

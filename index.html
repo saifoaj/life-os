@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Life OS</title>
+<meta name="claude:search" content="Life OS, one personal app for everything. It opens on a night desert in 3D: a moon made of one grain of sand for every second left in the day, and standing stones with glowing doorways, one for each tab, with its name and one live number cut through the stone. The tabs are Tasks, a to-do app with families, routines and a 14-day deadline strip, and Macros, a calorie, macro and water tracker you type or photograph food into.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* The home screen is desert.html, in its own frame. Inside a tab there is only one slim row above the app. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f7f7f5,#0b0b0c);--ink:light-dark(#111111,#f2f2f2);--mute:light-dark(#6e6e73,#9a9aa0);
+  --line:light-dark(rgba(0,0,0,.1),rgba(255,255,255,.14));--late:light-dark(#c81e1e,#ff7b7f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden}
+body{font:16px/1.4 Geist,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;height:100dvh}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px;border-radius:6px}
+
+#app{flex:1;position:relative;overflow:hidden}
+
+/* home */
+#home{position:absolute;inset:0;z-index:2;background:#030304;overflow:hidden;transition:opacity .22s,visibility 0s .22s;opacity:0;visibility:hidden}
+#home.on{opacity:1;visibility:visible;transition:none}
+#idea{position:absolute;inset:0;width:100%;height:100%;border:0}
+
+/* inside a tab: one slim row, each tab a word and its live number */
+#inside{position:absolute;inset:0;display:flex;flex-direction:column}
+#row{flex:none;display:flex;align-items:center;gap:14px;width:100%;max-width:640px;height:48px;margin:0 auto;padding:0 20px}
+#up,#split{flex:none;width:44px;height:44px;display:grid;place-items:center;color:var(--mute)}
+#up{margin:0 -4px 0 -12px}
+#up svg,#split svg{width:21px;height:21px}
+#split{display:none;margin-right:-11px}
+#split[aria-pressed=true]{color:var(--ink)}
+#tabs{flex:1;display:flex;gap:22px;overflow-x:auto;scrollbar-width:none;margin-right:-20px;padding-right:20px}
+#tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;min-height:44px;display:flex;align-items:baseline;gap:7px;padding-top:9px;font-size:17px;font-weight:600;letter-spacing:-.015em;color:var(--mute);white-space:nowrap;transition:color .18s}
+.tab.cur{color:var(--ink)}
+.tab .n{font-size:14px;font-weight:500;letter-spacing:0;color:var(--mute);font-variant-numeric:tabular-nums}
+.tab .late{color:var(--late)}
+#stage{flex:1;position:relative}
+#stage>*{position:absolute;inset:0;width:100%;height:100%;border:0;visibility:hidden}
+#stage>.on{visibility:visible}
+body.both #stage{display:grid;grid-template-columns:1fr 1fr}
+body.both #stage>*{position:relative;grid-row:1;display:none}
+body.both #stage>.on{display:block}
+body.both #row{max-width:none;padding:0 max(20px,calc((50vw - 640px)/2 + 20px))}
+@media(min-width:1080px){#split{display:grid}#tabs{margin-right:0;padding-right:0}}
+/* the highlight, only while moving with the arrow keys */
+body.kbd #row button:focus{outline:2px solid var(--ink);outline-offset:2px;border-radius:8px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app">
+  <section id="home" class="on" aria-label="Life OS home">
+    <iframe id="idea" title="Life OS home"></iframe>
+  </section>
+  <section id="inside">
+    <header id="row">
+      <button id="up" type="button" aria-label="Life OS home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11 12 4l8 7v8a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/></svg></button>
+      <nav id="tabs" aria-label="Tabs"></nav>
+      <button id="split" type="button" aria-pressed="false" aria-label="Show two tabs side by side" title="Side by side"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M12 5v14"/></svg></button>
+    </header>
+    <div id="stage">
+      <iframe id="f-tasks" title="Tasks"></iframe>
+      <iframe id="f-macros" title="Macros"></iframe>
+      <iframe id="f-compass" title="Compass"></iframe>
+    </div>
+  </section>
+</main>
+<script src="demo.js"></script>
+<script>
+/* What the tabs get from the page. Each tab runs in its own frame and cannot reach storage or Claude itself,
+   so it asks here. Values are rebuilt in this window before they are passed on. */
+{
+  const own = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+  const doc = d => ({ get: () => d.get(), set: v => d.set(own(v)), update: v => d.update(own(v)), delete: () => d.delete(), onSnapshot: (f, e) => d.onSnapshot(f, e) });
+  const wrap = {
+    db: db => ({ collection: p => { const c = db.collection(p); return { doc: id => doc(c.doc(id)), get: () => c.get(), onSnapshot: (f, e) => c.onSnapshot(f, e) }; }, doc: p => doc(db.doc(p)) }),
+    user: u => ({ id: () => u.id() }),
+    sample: s => {
+      const ask = (input, o = {}) => { const { images, ...rest } = o; const opts = own(rest); if (images) opts.images = Array.from(images, b => new Blob([b], { type: b.type })); return s(own(input), opts); };
+      if (typeof s.limits === 'function') ask.limits = () => s.limits();
+      return ask;
+    },
+  };
+  const real = window.claude && window.claude.use; // inside a Claude artifact; anywhere else the example data in demo.js stands in
+  const got = {};
+  window.LifeOS = { use: name => got[name] ??= real ? window.claude.use(name).then(x => x && wrap[name] ? wrap[name](x) : x, () => null) : Promise.resolve(DEMO[name] || null) };
+}
+</script>
+<script src="keys.js"></script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const fmt = v => Math.round(v).toLocaleString('en-GB');
+  // One line per tab. To add one: a file for the tab, an iframe with id f-<id>, a line here, and a doorway in desert.js.
+  const TABS = [{ id: 'tasks', name: 'Tasks' }, { id: 'macros', name: 'Macros' }];
+  const COMPASS = 'compass'; // not a tab: it only opens by holding the moon on the home screen
+  const FRAMES = [...TABS.map(a => a.id), COMPASS];
+  const live = {}; // tab id -> { n: the number shown, late: whether it is red, part: how far along, 0 to 1 }
+  const st = { tab: 'tasks', other: 'macros', home: true, both: false };
+  const wide = matchMedia('(min-width:1080px)');
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+  function button(a, cls, name) {
+    const b = el('button', cls); b.type = 'button'; b.dataset.id = a.id; b.append(name, el('span', 'n'));
+    b.onclick = () => go(a.id); return b;
+  }
+  $('tabs').append(...TABS.map(a => button(a, 'tab', a.name)));
+
+  function draw() {
+    const both = st.both && wide.matches && st.tab !== COMPASS;
+    const shown = both ? ['tasks', st.tab === 'tasks' ? st.other : st.tab] : [st.tab];
+    document.body.classList.toggle('both', both);
+    $('home').classList.toggle('on', st.home); $('home').inert = !st.home; $('inside').inert = st.home;
+    $('split').setAttribute('aria-pressed', String(both));
+    for (const b of document.querySelectorAll('.tab')) {
+      const l = live[b.dataset.id] || { n: '' }, n = b.lastElementChild;
+      n.textContent = l.n; n.className = 'n' + (l.late ? ' late' : '');
+      const cur = shown.includes(b.dataset.id); b.classList.toggle('cur', cur); if (cur) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    }
+    for (const id of FRAMES) $('f-' + id).classList.toggle('on', shown.includes(id));
+  }
+  function go(id) {
+    st.tab = id; if (id !== 'tasks' && id !== COMPASS) st.other = id; st.home = false; load(id); draw(); into();
+    clearTimeout(rest); rest = setTimeout(() => desert('run', false), 260); // once it has faded out
+  }
+  function home() {
+    clearTimeout(rest); st.home = true; load('idea'); draw(); desert('run', true); desert('back', st.tab); $('idea').contentWindow.focus();
+  }
+
+  /* ---------- the desert and the frames ---------- */
+  let win = null, rest = 0;
+  const desert = (f, ...a) => { if (win && win.Idea) win.Idea[f](...a); };
+  function load(id) { const f = $(id === 'idea' ? id : 'f-' + id); if (!f.hasAttribute('src')) f.src = (id === 'idea' ? 'desert' : id) + '.html'; }
+  window.Host = {
+    ready(w) { win = w; desert('live', live); if (st.home) { desert('run', true); desert('intro'); w.focus(); } FRAMES.forEach(load); },
+    enter: go,
+  };
+  $('up').onclick = home;
+  $('split').onclick = () => { st.both = !st.both; draw(); into(); };
+
+  /* ---------- keyboard: arrows and Enter pick a tab, or type its first letter (the desert listens itself); Escape comes back here ---------- */
+  const TOUCH = matchMedia('(pointer: coarse)');
+  const into = () => { const w = $('f-' + st.tab).contentWindow; if (w) w.focus(); return w; };
+  const pass = (w, e) => { if (w) w.dispatchEvent(new w.KeyboardEvent('keydown', { key: e.key, bubbles: true, cancelable: true })); };
+  LifeOS.home = home;
+  LifeOS.top = () => { window.focus(); Keys.focus($('tabs').querySelector(`[data-id="${st.tab}"]`)); };
+  addEventListener('keydown', e => {
+    if (TOUCH.matches || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.isComposing) return;
+    const t = document.activeElement, arrow = e.key.startsWith('Arrow');
+    if (st.home) { const w = $('idea').contentWindow; w.focus(); if (!e.repeat) pass(w, e); return; }
+    const row = Keys.all($('row'), 'button');
+    if (e.key === 'Escape') { Keys.eat(e); if (!e.repeat) LifeOS.home(); }
+    else if (row.includes(t)) {
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { Keys.eat(e); Keys.focus(Keys.move(t, e.key, [row])); }
+      else if (e.key === 'ArrowDown') { Keys.eat(e); into(); }
+    } else if (arrow || e.key === 'Enter') { Keys.eat(e); pass(into(), e); }
+  }, true);
+  wide.addEventListener('change', draw);
+
+  /* ---------- the live numbers ---------- */
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  let todos = null, food = null;
+  function count() {
+    const today = iso(new Date(Date.now() - 6 * 3600000)); // Tasks starts its day at 6am
+    if (todos) {
+      const open = todos.filter(t => !t.done && t.due), late = open.filter(t => t.due < today).length, due = open.filter(t => t.due === today).length;
+      const done = todos.filter(t => t.done && t.doneAt && iso(new Date(new Date(t.doneAt) - 6 * 3600000)) === today).length;
+      live.tasks = { n: late ? `${late} late` : due ? `${due} today` : 'nothing due', late: late > 0, part: late + due ? done / (done + late + due) : 1 };
+    }
+    if (food) { const left = food.goal - food.eaten; live.macros = { n: left >= 0 ? `${fmt(left)} left` : `${fmt(-left)} over`, part: Math.min(1, food.eaten / food.goal) }; }
+    draw(); desert('live', live);
+  }
+  const days = () => { const now = new Date(); return iso(new Date(now - 6 * 3600000)) + iso(now); };
+  let seen = days();
+  const dayTurned = () => { if (seen !== days()) { seen = days(); count(); } };
+  setInterval(dayTurned, 60000); document.addEventListener('visibilitychange', dayTurned);
+  async function listen() {
+    const [db, user] = await Promise.all([LifeOS.use('db'), LifeOS.use('user')]);
+    if (!db) return;
+    db.collection('items').onSnapshot(s => { todos = s.docs.map(d => d.data()).filter(t => t.list === 'todo'); count(); }, () => {});
+    const id = user && await user.id().catch(() => null);
+    if (!id) return;
+    db.collection('data/users/' + id).doc('state').onSnapshot(s => {
+      if (!s.exists && s.metadata && s.metadata.fromCache) return;
+      const d = (s.exists && s.data()) || {}, num = v => Math.max(0, Math.round(Number(v)) || 0);
+      food = { goal: num(d.targets && d.targets.kcal) || 2200, eaten: (Array.isArray(d.entries) ? d.entries : []).reduce((a, e) => a + (e && e.status === 'done' ? num(e.kcal) : 0), 0) };
+      count();
+    }, () => {});
+  }
+
+  /* ---------- the Mac app: installed from Claude, it gets this icon ---------- */
+  function icon() {
+    const c = el('canvas'), x = c.getContext('2d'); c.width = c.height = 256;
+    x.fillStyle = '#111'; x.beginPath(); x.roundRect(25, 25, 206, 206, 46); x.fill();
+    x.translate(128, 128); x.strokeStyle = '#8a8a8f'; x.lineWidth = 4; x.lineCap = 'round';
+    for (let i = 0; i < 12; i++) { x.rotate(Math.PI / 6); x.beginPath(); x.moveTo(0, -84); x.lineTo(0, i % 3 === 2 ? -70 : -77); x.stroke(); }
+    x.rotate(.42);
+    const half = (side, y, shade) => { x.fillStyle = shade; x.beginPath(); x.moveTo(0, y); x.lineTo(side * 15, 0); x.lineTo(0, 0); x.fill(); };
+    half(-1, -66, '#fff'); half(1, -66, '#c9c9cd'); half(-1, 66, '#5c5c61'); half(1, 66, '#48484c');
+    x.fillStyle = '#111'; x.beginPath(); x.arc(0, 0, 4.5, 0, 7); x.fill();
+    return c.toDataURL('image/png');
+  }
+  LifeOS.use('desktop').then(d => { if (d && d.app) { if (st.home) $('idea').contentWindow.focus(); else into(); return d.app.dock.setIcon(icon()); } }).catch(() => {}); // in its own window the keys work from the start
+
+  draw(); listen();
+  const jump = () => { const id = location.hash.slice(1); if (TABS.some(a => a.id === id)) go(id); }; // a link ending in #macros opens Macros
+  addEventListener('hashchange', jump); jump();
+  if (st.home) load('idea'); else setTimeout(load, 1500, 'idea'); // a link straight to a tab opens that first
+  setTimeout(() => FRAMES.forEach(load), 2500);
+}
+</script>
+</body>
+</html>
